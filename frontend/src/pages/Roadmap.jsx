@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import api from '../services/api';
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 
 function Roadmap() {
   const [topic, setTopic] = useState("");
@@ -26,7 +26,7 @@ function Roadmap() {
       } else {
         alert("Error: " + result.message);
       }
-    } catch (err) {
+    } catch {
       alert("Server connection failed.");
     } finally {
       setIsGenerating(false);

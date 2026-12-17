@@ -1,6 +1,6 @@
-import { createContext, useState, useContext, useEffect } from "react";
+import { useState, useEffect } from "react";
 
-const AuthContext = createContext();
+import { AuthContext } from './useAuth';
 
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem("abyss_token") || null);
@@ -15,11 +15,14 @@ export const AuthProvider = ({ children }) => {
     setToken(null);
   };
 
+  useEffect(() => {
+    window.addEventListener('abyss:expired', logout);
+    return () => window.removeEventListener('abyss:expired', logout);
+  }, []);
+
   return (
     <AuthContext.Provider value={{ token, login, logout }}>
       {children}
     </AuthContext.Provider>
   );
 };
-
-export const useAuth = () => useContext(AuthContext);

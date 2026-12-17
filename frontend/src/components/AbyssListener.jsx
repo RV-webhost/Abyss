@@ -1,3 +1,4 @@
+import api from '../services/api';
 import React, { useState, useRef, useEffect } from 'react';
 
 const AbyssListener = ({ liveContextRef }) => {
@@ -57,13 +58,6 @@ const AbyssListener = ({ liveContextRef }) => {
         
         if (liveContextRef) liveContextRef.current = '';
 
-        const apiKey = import.meta.env.VITE_DEEPGRAM_API_KEY;
-        if (!apiKey) {
-            setError("CRITICAL: Vite cannot see your Deepgram API Key. Check .env!");
-            setStatusMessage('Failed.');
-            return;
-        }
-
         try {
             const stream = await navigator.mediaDevices.getDisplayMedia({
                 video: true, 
@@ -92,10 +86,16 @@ const AbyssListener = ({ liveContextRef }) => {
             // 🚨 BUG FIX: Added keepalive, punctuate, vad_events, and utterance_end_ms
             const wsUrl = 'wss://api.deepgram.com/v1/listen?model=nova-2&smart_format=true&interim_results=true&endpointing=300&keepalive=true&punctuate=true&vad_events=true&utterance_end_ms=1000';
             
-            const socket = new WebSocket(wsUrl, ['token', apiKey]);
+            const grant = await api.post('/transcription/token', {}, { signal: AbortSignal.timeout(12000) });
+            if (streamRef.current !== stream) return;
+            if (!grant.success || !grant.access_token) {
+                throw new Error(grant.message || 'Transcription temporarily unavailable.');
+            }
+            const socket = new WebSocket(wsUrl, ['bearer', grant.access_token]);
             socketRef.current = socket;
 
             socket.onopen = () => {
+                if (socketRef.current !== socket) return;
                 setStatusMessage(`Live Tracking Active`);
                 
                 const mimeType = getSupportedMimeType();
@@ -132,22 +132,22 @@ const AbyssListener = ({ liveContextRef }) => {
                             setInterimTranscript(transcript);
                         }
                     }
-                } catch (parseError) {
-                    console.warn("Deepgram JSON Parse Error:", parseError);
+                } catch {
                     // Silently ignore single malformed frames to prevent crash
                 }
             };
 
             socket.onclose = (event) => {
+                if (socketRef.current !== socket) return;
                 if (event.code !== 1000 && event.code !== 1005) {
-                    console.warn("WebSocket closed abruptly:", event);
+                    console.warn("Transcription socket closed", event.code);
                     setError("Connection to AI Engine dropped by server.");
                 }
                 killAllConnections(false);
             };
 
-            socket.onerror = (err) => {
-                console.error("WebSocket Error:", err);
+            socket.onerror = () => {
+                if (socketRef.current !== socket) return;
                 setError("Connection to AI Engine lost.");
             };
 
@@ -159,7 +159,7 @@ const AbyssListener = ({ liveContextRef }) => {
             });
 
         } catch (err) {
-            console.error("Capture Error:", err);
+            killAllConnections(false);
             // 🚨 BUG FIX: Differentiate between User Denial and real errors
             if (err.name === 'NotAllowedError') {
                 setError("Permission denied. You must select a tab to share.");
@@ -176,14 +176,14 @@ const AbyssListener = ({ liveContextRef }) => {
             if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
                 mediaRecorderRef.current.stop();
             }
-            if (socketRef.current && socketRef.current.readyState === WebSocket.OPEN) {
+            if (socketRef.current && socketRef.current.readyState <= WebSocket.OPEN) {
                 socketRef.current.close(1000); 
             }
             if (streamRef.current) {
                 streamRef.current.getTracks().forEach(track => track.stop());
             }
-        } catch (cleanupError) {
-            console.error("Error during cleanup:", cleanupError);
+        } catch {
+            console.warn("Capture cleanup failed.");
         } finally {
             streamRef.current = null;
             socketRef.current = null;

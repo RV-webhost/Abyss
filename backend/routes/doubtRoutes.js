@@ -11,7 +11,7 @@ router.use(protect);
 router.get('/', doubtController.getAllDoubts);
 
 // POST a new doubt (The main AI streaming pipeline using live WebRTC context)
-router.post('/', doubtController.createDoubt);
+router.post('/', require('../middleware/limits').chat, doubtController.createDoubt);
 
 // DELETE a doubt by ID
 router.delete('/:id', doubtController.deleteDoubt);

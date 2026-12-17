@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import api from '../services/api';
 
 function Auth() {
@@ -33,7 +33,6 @@ function Auth() {
         alert(data.message || "Authentication failed");
       }
     } catch (err) {
-      console.log("Auth error:", err);
       // Fallback alert if the server throws a 400/500
       alert(err.response?.data?.message || "Server error during authentication");
     } finally {

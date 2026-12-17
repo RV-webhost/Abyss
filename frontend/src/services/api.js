@@ -1,6 +1,15 @@
 // src/services/api.js
-const ROOT_URL = import.meta.env.VITE_API_URL || "http://localhost:3000";
+const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
+const ROOT_URL = import.meta.env.VITE_API_URL?.trim() || (local ? 'http://localhost:3000' : window.location.origin);
 const BASE_URL = `${ROOT_URL.replace(/\/$/, "")}/api/v1`;
+
+function checkSession(response, token, endpoint) {
+  if (response.status === 401 && !endpoint.startsWith('/auth/') && token &&
+      token === localStorage.getItem('abyss_token')) {
+    window.dispatchEvent(new Event('abyss:expired'));
+  }
+  return response;
+}
 
 const api = {
   async request(endpoint, options = {}) {
@@ -14,13 +23,8 @@ const api = {
 
     const config = { ...options, headers };
 
-    try {
-      const response = await fetch(`${BASE_URL}${endpoint}`, config);
-      return await response.json(); 
-    } catch (error) {
-      console.error(`API Error (${endpoint}):`, error);
-      throw error;
-    }
+    const response = await fetch(`${BASE_URL}${endpoint}`, config);
+    return checkSession(response, token, endpoint).json();
   },
 
   get(endpoint, options) {
@@ -47,11 +51,11 @@ const api = {
 
     // Notice we DO NOT await response.json() here. We return the raw fetch Promise.
     return fetch(`${BASE_URL}${endpoint}`, { 
-      method: "POST", 
+      ...options,
+      method: "POST",
       headers,
       body: JSON.stringify(body), 
-      ...options 
-    });
+    }).then(response => checkSession(response, token, endpoint));
   }
 };
 

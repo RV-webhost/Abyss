@@ -8,7 +8,7 @@ if (!process.env.JWT_SECRET) {
 }
 
 const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '30d' });
+    return jwt.sign({ id }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '30d' });
 };
 
 // Basic regex for email validation
@@ -17,10 +17,14 @@ const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const authController = {
     registerUser: async (req, res) => {
         try {
-            // Force type casting to strings to prevent NoSQL injection via object payloads
-            const name = String(req.body.name || '').trim();
-            const email = String(req.body.email || '').toLowerCase().trim();
-            const password = String(req.body.password || '');
+            const { email: rawEmail, password, name: rawName } = req.body || {};
+            if (typeof rawEmail !== 'string' || typeof password !== 'string' ||
+                typeof rawName !== 'string' || rawName.length > 200 ||
+                rawEmail.length > 254 || Buffer.byteLength(password) > 72) {
+                return res.status(400).json({ success: false, message: 'Invalid account details.' });
+            }
+            const name = rawName.trim();
+            const email = rawEmail.toLowerCase().trim();
 
             // 1. Strict Input Validation
             if (!name || !email || !password) {
@@ -50,17 +54,19 @@ const authController = {
                 token: generateToken(user._id)
             });
         } catch (error) {
-            // Log the real error for the dev team, send a blank wall to the client.
-            console.error(`[Register Error]: ${error.message}`);
+            if (error.code === 11000) return res.status(409).json({ success: false, message: 'User already exists.' });
+            console.error({ requestId: req.id, stage: 'auth' });
             res.status(500).json({ success: false, message: "Internal server error. Please try again later." });
         }
     },
 
     loginUser: async (req, res) => {
         try {
-            // Force type casting
-            const email = String(req.body.email || '').toLowerCase().trim();
-            const password = String(req.body.password || '');
+            const { email: rawEmail, password } = req.body || {};
+            if (typeof rawEmail !== 'string' || typeof password !== 'string') {
+                return res.status(400).json({ success: false, message: 'Invalid account details.' });
+            }
+            const email = rawEmail.toLowerCase().trim();
 
             if (!email || !password) {
                  return res.status(400).json({ success: false, message: "Email and password are required." });
@@ -81,7 +87,7 @@ const authController = {
                 res.status(401).json({ success: false, message: "Invalid credentials." });
             }
         } catch (error) {
-            console.error(`[Login Error]: ${error.message}`);
+            console.error({ requestId: req.id, stage: 'auth' });
             res.status(500).json({ success: false, message: "Internal server error. Please try again later." });
         }
     }

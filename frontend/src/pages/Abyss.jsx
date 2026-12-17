@@ -1,34 +1,24 @@
+import { readChat } from '../services/chat';
 import { useState, useEffect, useRef } from "react";
 import api from '../services/api';
-import { useAuth } from "../context/AuthContext";
+import { useAuth } from "../context/useAuth";
 import AbyssListener from '../components/AbyssListener';
 
 // 🚨 1. IMPORT THE NEW ISOLATED QUIZ COMPONENT
 import MicroQuiz from '../components/MicroQuiz'; 
 
 import ReactMarkdown from 'react-markdown';
-import rehypeRaw from 'rehype-raw';
+import { markdownPlugins, parseQuiz } from '../services/markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 
 // 🚨 THE DATA INTERCEPTOR
 const MessageParser = ({ text }) => {
   if (!text) return null;
-  
-  const quizRegex = /\[QUIZ:\s*(\[[\s\S]*?\])\s*\]/;
-  const match = text.match(quizRegex);
-  
-  let cleanText = text;
-  let quizData = null;
 
-  if (match) {
-    cleanText = text.replace(match[0], ''); 
-    try {
-      let rawJsonString = match[1];
-      rawJsonString = rawJsonString.replace(/```json/gi, '').replace(/```/g, '').trim();
-      quizData = JSON.parse(rawJsonString);
-    } catch (e) {} 
-  }
+  const quiz = parseQuiz(text);
+  const quizData = quiz?.questions;
+  const cleanText = quiz?.remaining ?? text;
 
   const imgRegex = "\\[Im" + "age of (.*?)\\]";
   const parts = cleanText.split(new RegExp(imgRegex, "g"));
@@ -39,15 +29,15 @@ const MessageParser = ({ text }) => {
         if (index % 2 === 0) {
           return (
             <div key={`text-${index}`} className="whitespace-pre-wrap leading-relaxed [&>ul]:list-disc [&>ul]:ml-5 [&>ul]:my-2 [&>ol]:list-decimal [&>ol]:ml-5 [&>ol]:my-2 [&>blockquote]:border-l-4 [&>blockquote]:border-red-500 [&>blockquote]:pl-3 [&>blockquote]:italic [&>blockquote]:my-3 [&>blockquote]:bg-gray-900 [&>blockquote]:py-2 [&>blockquote]:rounded-r [&_strong]:text-red-400 [&_u]:text-white [&_u]:underline [&_u]:decoration-red-500 [&_u]:underline-offset-4">
-              <ReactMarkdown rehypePlugins={[rehypeRaw]} components={{
-                  code({node, inline, className, children, ...props}) {
+              <ReactMarkdown rehypePlugins={markdownPlugins} components={{
+                  code({inline, className, children}) {
                     const match = /language-(\w+)/.exec(className || '');
                     return !inline && match ? (
                       <div className="my-4 rounded-md overflow-hidden shadow-lg border border-gray-700">
                         <div className="bg-gray-800 text-gray-400 text-xs px-4 py-1.5 font-mono uppercase border-b border-gray-700 flex justify-between"><span>{match[1]}</span></div>
-                        <SyntaxHighlighter style={vscDarkPlus} language={match[1]} PreTag="div" customStyle={{ margin: 0, padding: '1rem', background: '#0d1117', fontSize: '0.85rem' }} {...props}>{String(children).replace(/\n$/, '')}</SyntaxHighlighter>
+                        <SyntaxHighlighter style={vscDarkPlus} language={match[1]} PreTag="div" customStyle={{ margin: 0, padding: '1rem', background: '#0d1117', fontSize: '0.85rem' }}>{String(children).replace(/\n$/, '')}</SyntaxHighlighter>
                       </div>
-                    ) : (<code className="bg-gray-800 text-red-300 px-1.5 py-0.5 rounded font-mono text-[0.8rem]" {...props}>{children}</code>);
+                    ) : (<code className="bg-gray-800 text-red-300 px-1.5 py-0.5 rounded font-mono text-[0.8rem]">{children}</code>);
                   }
                 }}>{part}</ReactMarkdown>
             </div>
@@ -61,7 +51,7 @@ const MessageParser = ({ text }) => {
           );
         }
       })}
-      
+
       {/* 🚨 THE CLEAN COMPONENT CALL */}
       {quizData && <MicroQuiz quizData={quizData} />}
     </div>
@@ -70,16 +60,17 @@ const MessageParser = ({ text }) => {
 
 function Abyss() {
   const { logout } = useAuth();
-  
+
   const [mediaMode, setMediaMode] = useState("youtube"); 
   const [videoUrl, setVideoUrl] = useState("https://www.youtube.com/watch?v=FjCgEbD2r4o");
   const [localVideoFile, setLocalVideoFile] = useState(null);
-  
+
   const [messages, setMessages] = useState([{ role: "System", text: "UI is connected. Load a video, connect the tab, and ask a doubt!" }]);
   const [query, setQuery] = useState("");
   const [threadId, setThreadId] = useState(null);
   const [isSending, setIsSending] = useState(false);
-  
+
+  const activeChat = useRef(null);
   const liveContextRef = useRef("");
   const playerRef = useRef(null); 
   const localPlayerRef = useRef(null); 
@@ -93,8 +84,9 @@ function Abyss() {
       firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
     }
     return () => {
+      activeChat.current?.abort();
       if (playerRef.current && typeof playerRef.current.destroy === 'function') playerRef.current.destroy();
-      if (localVideoFile) URL.revokeObjectURL(localVideoFile); 
+
     };
   }, []);
 
@@ -102,8 +94,12 @@ function Abyss() {
     if (chatBoxRef.current) chatBoxRef.current.scrollTop = chatBoxRef.current.scrollHeight;
   }, [messages]);
 
+  useEffect(() => () => {
+    if (localVideoFile) URL.revokeObjectURL(localVideoFile);
+  }, [localVideoFile]);
+
   const extractVideoID = (url) => {
-    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     return match && match[2].length === 11 ? match[2] : null;
   };
@@ -125,13 +121,14 @@ function Abyss() {
   const handleLocalFileUpload = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    if (localVideoFile) URL.revokeObjectURL(localVideoFile);
+
     const objectUrl = URL.createObjectURL(file);
     setLocalVideoFile(objectUrl);
     resetSession();
   };
 
   const resetSession = () => {
+    activeChat.current?.abort();
     setThreadId(null);
     setMessages([{ role: "System", text: "New session started." }]);
   };
@@ -150,8 +147,10 @@ function Abyss() {
 
   const sendDoubt = async () => {
     if (!query.trim() || isSending) return;
+    const request = new AbortController();
+    activeChat.current = request;
     const currentTimestamp = getCurrentTimestamp();
-    
+
     setMessages((prev) => [ ...prev, { role: "Student", text: query, time: threadId ? "Follow-up" : currentTimestamp } ]);
     setMessages((prev) => [...prev, { role: "Abyss", text: "" }]);
     setIsSending(true);
@@ -159,62 +158,28 @@ function Abyss() {
     const payload = { 
         query, 
         timestamp: currentTimestamp,
-        contextText: liveContextRef.current 
+        contextText: liveContextRef.current.slice(-90000)
     };
-    
+
     if (threadId) { payload.threadId = threadId; } else { payload.url = mediaMode === "youtube" ? videoUrl : "local_file"; }
     setQuery("");
 
     try {
-      const response = await api.stream("/doubt", payload);
-      if (!response.ok) {
-        if (response.status === 401) throw new Error("Unauthorized: Please Logout and Login again.");
-        throw new Error(`Server responded with status: ${response.status}`);
-      }
-      if (!response.body) throw new Error("No readable stream available");
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      
-      let aiFullResponse = "";
-      let buffer = ""; 
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        
-        buffer += decoder.decode(value, { stream: true });
-        const parts = buffer.split('\n\n');
-        buffer = parts.pop(); 
-        
-        for (const part of parts) {
-          if (part.startsWith('data: ')) {
-            const dataStr = part.replace('data: ', '');
-            try {
-              const parsedData = JSON.parse(dataStr);
-              if (parsedData.text) {
-                aiFullResponse += parsedData.text;
-                setMessages(prev => {
-                  const newMessages = [...prev];
-                  newMessages[newMessages.length - 1].text = aiFullResponse;
-                  return newMessages;
-                });
-              }
-              if (parsedData.done && parsedData.threadId) setThreadId(parsedData.threadId);
-              if (parsedData.error) {
-                 setMessages(prev => {
-                  const newMessages = [...prev];
-                  newMessages[newMessages.length - 1].text += `\n\n[Error: ${parsedData.error}]`;
-                  return newMessages;
-                });
-              }
-            } catch (e) {}
-          }
-        }
-      }
+      const response = await api.stream("/doubt", payload, { signal: AbortSignal.any([request.signal, AbortSignal.timeout(120000)]) });
+      const id = await readChat(response, text => {
+        setMessages(prev => prev.map((message, index) => index === prev.length - 1
+          ? { ...message, text: message.text + text } : message));
+      });
+      if (!request.signal.aborted) setThreadId(id);
     } catch (error) {
-      setMessages((prev) => [ ...prev, { role: "System Error", text: `⚡ Connection Error: ${error.message}` } ]);
+      if (request.signal.aborted) return;
+      const detail = error.name === 'TimeoutError' ? 'Chat request timed out.'
+        : error instanceof TypeError ? 'Cannot reach the chat API. Check your connection and API URL.'
+        : error.message;
+      setMessages(prev => [...(prev.at(-1)?.text ? prev : prev.slice(0, -1)),
+        { role: "System Error", text: '⚡ ' + detail }]);
     } finally {
+      activeChat.current = null;
       setIsSending(false);
     }
   };
@@ -226,7 +191,7 @@ function Abyss() {
           <h1 className="text-2xl font-bold text-red-500 tracking-wider">ABYSS.</h1>
           <div className="flex gap-4 items-center w-3/4 justify-end">
             <button onClick={logout} className="text-sm font-semibold text-gray-500 hover:text-red-400 transition">Logout</button>
-            
+
             <div className="flex gap-2 w-full max-w-xl">
               <select 
                 className="bg-gray-800 border border-gray-700 text-gray-300 text-sm rounded-lg px-3 focus:outline-none focus:border-red-500 transition"

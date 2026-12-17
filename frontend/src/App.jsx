@@ -2,7 +2,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import Abyss from './pages/Abyss';
 import Roadmap from './pages/Roadmap';
 import Auth from './components/Auth';
-import { useAuth } from './context/AuthContext';
+import { useAuth } from './context/useAuth';
 
 
 
