@@ -76,6 +76,7 @@ test('generic acknowledgement, normalized address, hashed token, replacement and
   assert.deepEqual(await forgot(email.toUpperCase()), missing);
   assert.equal(sent.to, email);
   assert.ok(sent.text.includes('https://app.example.org/reset-password#token='));
+  assert.ok(sent.html.includes('href="https://app.example.org/reset-password#token='));
   const first = readLink();
   assert.ok(user.passwordResetTokenHash === createHash('sha256').update(first).digest('hex'));
   assert.ok(user.passwordResetExpiresAt > Date.now() + 14 * 60000);
@@ -86,6 +87,20 @@ test('generic acknowledgement, normalized address, hashed token, replacement and
   assert.deepEqual(await forgot(email), missing);
   assert.ok(sent === latest);
   assert.equal((await forgot(email)).status, 429);
+});
+
+test('recovery rejects missing, local and malformed frontend origins', t => {
+  const original = process.env.FRONTEND_URL;
+  t.after(() => { process.env.FRONTEND_URL = original; });
+  delete process.env.FRONTEND_URL;
+  assert.throws(() => mail.configuration());
+  for (const url of ['http://localhost:5173', 'https://localhost', 'https://127.0.0.1',
+    'https://[::1]', 'http://app.example.org', 'https://app.example.org/login']) {
+    process.env.FRONTEND_URL = url;
+    assert.throws(() => mail.configuration());
+  }
+  process.env.FRONTEND_URL = original + '/';
+  assert.equal(mail.configuration().origin, original);
 });
 
 test('malformed email and reset attempt limit', async () => {

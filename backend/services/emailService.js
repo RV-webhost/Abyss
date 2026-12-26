@@ -3,10 +3,12 @@ const nodemailer = require('nodemailer');
 let transport;
 function configuration() {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM, SMTP_SECURE, FRONTEND_URL } = process.env;
-  const origin = new URL(FRONTEND_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5173'));
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
-  if (origin.protocol !== 'https:' && !(local && origin.protocol === 'http:' && process.env.NODE_ENV !== 'production'))
-    throw new Error('Invalid frontend origin');
+  const origin = new URL(FRONTEND_URL);
+  const host = origin.hostname.replace(/\.$/, '');
+  const local = /(^|\.)localhost$|^127\.|^0\.0\.0\.0$/.test(host) || ['[::1]', '[::]'].includes(host);
+  if (origin.protocol !== 'https:' || local || origin.username || origin.password ||
+      origin.pathname !== '/' || origin.search || origin.hash)
+    throw new Error('Set FRONTEND_URL to the public HTTPS frontend origin');
   const port = Number(SMTP_PORT);
   const minutes = Number(process.env.PASSWORD_RESET_TTL_MINUTES || 15);
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !SMTP_FROM || !['true', 'false'].includes(SMTP_SECURE) ||
