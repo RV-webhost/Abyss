@@ -13,7 +13,7 @@ const mail = require('../services/emailService');
 const recovery = require('../services/passwordResetService');
 const email = 'student@example.org';
 const oldPassword = 'existing';
-const password = 'a different passphrase';
+const password = 'Learn42!';
 const user = new User({ email, password: oldPassword, name: 'Student' });
 let server, url, sent;
 const matches = filter => filter.passwordResetTokenHash === user.passwordResetTokenHash &&
@@ -99,7 +99,7 @@ test('invalid, expired, malformed, weak, oversized and mismatched submissions', 
   const token = readLink();
   for (const value of [{ $ne: null }, 'abc', 'a'.repeat(64)])
     assert.equal((await reset(value)).status, 400);
-  for (const value of ['weak', '😀'.repeat(19)])
+  for (const value of ['weak!', 'NoSymbols42 ', '😀'.repeat(19)])
     assert.equal((await reset(token, value)).status, 400);
   assert.equal((await reset(token, password, 'wrong')).status, 400);
   user.passwordResetExpiresAt = new Date(0);

@@ -87,7 +87,7 @@ export default function Auth({ mode: initial = 'login' }) {
             {register && <label>Full name<input className="auth-input" name="name" autoComplete="name" required maxLength={200} /></label>}
             {!reset && <label>Email address<input className="auth-input" name="email" type="email" autoComplete="email" required maxLength={254} /></label>}
             {!forgot && <PasswordField name="password" label={reset ? 'New password' : 'Password'} login={mode === 'login'} />}
-            {(reset || register) && <p className="text-sm text-gray-300">Use at least 15 characters and at most 72 UTF-8 bytes.</p>}
+            {(reset || register) && <p className="text-sm text-gray-300">Use at least 8 characters, including a special character like ! or @. Maximum 72 UTF-8 bytes.</p>}
             {reset && <PasswordField name="confirmPassword" label="Confirm password" />}
             {mode === 'login' && <Link className="auth-link justify-self-end -my-3" to="/forgot-password">Forgot Password?</Link>}
             {error && <p role="alert" className="text-red-300">{error}</p>}

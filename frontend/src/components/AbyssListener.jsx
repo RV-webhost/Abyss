@@ -76,7 +76,7 @@ const AbyssListener = ({ liveContextRef }) => {
             const audioTracks = stream.getAudioTracks();
             if (audioTracks.length === 0) {
                 stream.getTracks().forEach(track => track.stop());
-                setError("Audio missing! You forgot to check 'Also share tab audio'.");
+                setError('The shared screen has no audio. Choose a browser tab and enable tab audio if available. Video and chat still work.');
                 setStatusMessage('Failed.');
                 return;
             }
