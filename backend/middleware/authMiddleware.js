@@ -13,8 +13,8 @@ async function protect(req, res, next) {
   }
   if (!Number.isInteger(claims.exp) || typeof claims.id !== 'string' ||
       !/^[a-f\d]{24}$/i.test(claims.id)) return reject();
-  req.user = await User.findById(claims.id).select('-password');
-  if (!req.user) return reject();
+  req.user = await User.findById(claims.id).select('_id tokenVersion').lean();
+  if (!req.user || (claims.tokenVersion ?? 0) !== (req.user.tokenVersion ?? 0)) return reject();
   next();
 }
 

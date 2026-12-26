@@ -17,7 +17,7 @@ const id = '1234567890abcdef12345678';
 const token = jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: '1h' });
 let server, url, saved;
 before(async () => {
-  User.findById = () => ({ select: async () => ({ _id: id }) });
+  User.findById = () => ({ select: () => ({ lean: async () => ({ _id: id }) }) });
   Session.prototype.save = async function () { saved = this; };
   const app = require('../app');
   await new Promise(resolve => { server = app.listen(0, '127.0.0.1', resolve); });
@@ -93,7 +93,7 @@ test('JWT signature, algorithm, expiration, syntax and current user required', a
   for (const bad of invalid) assert.equal((await send({}, bad)).status, 401);
   assert.equal((await fetch(url)).status, 401);
   assert.equal((await fetch(url, { headers: { Authorization: 'Bearer' } })).status, 401);
-  t.mock.method(User, 'findById', () => ({ select: async () => null }));
+  t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => null }) }));
   assert.equal((await send()).status, 401);
 });
 
@@ -162,7 +162,7 @@ test('prompt history bounded, untrusted URLs ignored and invalid quizzes rejecte
 });
 
 test('chat limit applies before provider calls', async t => {
-  t.mock.method(User, 'findById', () => ({ select: async () => ({ _id: 'abcdefabcdefabcdefabcdef' }) }));
+  t.mock.method(User, 'findById', () => ({ select: () => ({ lean: async () => ({ _id: 'abcdefabcdefabcdefabcdef' }) }) }));
   const stream = t.mock.method(groq, 'generateAnswerStream', async () => chunks('ok'));
   let response;
   for (let i = 0; i <= 20; i++) {

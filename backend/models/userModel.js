@@ -5,13 +5,16 @@ const userSchema = new mongoose.Schema({
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true },
     password: { type: String, required: true },
+    tokenVersion: { type: Number, default: 0 },
+    passwordResetTokenHash: { type: String, select: false, index: true, sparse: true },
+    passwordResetExpiresAt: { type: Date, select: false },
 }, { timestamps: true });
 
-// 🟢 FIXED: Removed all 'next' callbacks. Modern Mongoose handles the async promise automatically!
+// Query updates bypass save hooks, so recovery uses the same hash function explicitly.
+userSchema.statics.hashPassword = password => bcrypt.hash(password, 10);
 userSchema.pre('save', async function () {
     if (!this.isModified('password')) return;
-    const salt = await bcrypt.genSalt(10);
-    this.password = await bcrypt.hash(this.password, salt);
+    this.password = await this.constructor.hashPassword(this.password);
 });
 
 userSchema.methods.matchPassword = async function (enteredPassword) {

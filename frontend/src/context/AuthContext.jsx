@@ -17,7 +17,15 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     window.addEventListener('abyss:expired', logout);
-    return () => window.removeEventListener('abyss:expired', logout);
+    const sync = event => {
+      if (event.key === 'abyss_token' || event.key === null)
+        setToken(localStorage.getItem('abyss_token'));
+    };
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('abyss:expired', logout);
+      window.removeEventListener('storage', sync);
+    };
   }, []);
 
   return (

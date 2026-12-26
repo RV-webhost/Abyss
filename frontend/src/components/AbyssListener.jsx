@@ -5,7 +5,7 @@ const AbyssListener = ({ liveContextRef }) => {
     const [isListening, setIsListening] = useState(false);
     const [statusMessage, setStatusMessage] = useState('Standby');
     const [error, setError] = useState('');
-    const [showOnboarding, setShowOnboarding] = useState(false);
+    const dialog = useRef(null);
     
     const [liveTranscript, setLiveTranscript] = useState('');
     const [interimTranscript, setInterimTranscript] = useState(''); 
@@ -20,7 +20,8 @@ const AbyssListener = ({ liveContextRef }) => {
     // Auto-scroll effect
     useEffect(() => {
         if (transcriptEndRef.current) {
-            transcriptEndRef.current.scrollIntoView({ behavior: 'smooth' });
+            const container = transcriptEndRef.current.parentElement;
+            container.scrollTop = container.scrollHeight;
         }
     }, [liveTranscript, interimTranscript]);
 
@@ -31,7 +32,11 @@ const AbyssListener = ({ liveContextRef }) => {
     }, []);
 
     const handleConnectClick = () => {
-        setShowOnboarding(true);
+        if (!navigator.mediaDevices?.getDisplayMedia || !window.MediaRecorder) {
+            setError('Tab audio capture is unavailable here. Use a supported desktop browser over HTTPS. Video and chat still work.');
+            return;
+        }
+        dialog.current.showModal();
     };
 
     const getSupportedMimeType = () => {
@@ -50,7 +55,7 @@ const AbyssListener = ({ liveContextRef }) => {
     };
 
     const startCapture = async () => {
-        setShowOnboarding(false);
+        dialog.current.close();
         setError('');
         setStatusMessage('Waiting for user permission...');
         setLiveTranscript('');
@@ -198,27 +203,23 @@ const AbyssListener = ({ liveContextRef }) => {
     return (
         <div className="h-full flex flex-col p-4 bg-gray-900 text-gray-100 font-sans relative">
             
-            {showOnboarding && (
-                <div className="fixed inset-0 bg-gray-950/90 z-[9999] flex items-center justify-center p-4 backdrop-blur-md">
-                    <div className="bg-gray-900 border border-red-500 rounded-xl p-6 max-w-sm shadow-2xl">
-                        <h3 className="text-xl font-bold text-white mb-4">CRITICAL STEP</h3>
+            <dialog ref={dialog} aria-labelledby="capture-title" className="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-sm overflow-y-auto rounded-xl border border-red-500 bg-gray-900 text-white p-5 backdrop:bg-gray-950/90">
+                        <h3 id="capture-title" className="text-xl font-bold mb-4">Share tab audio</h3>
                         <p className="text-sm text-gray-300 mb-4 leading-relaxed">
-                            To allow Abyss to hear the lecture, you must do two things on the next screen:
+                            To allow Abyss to hear the lecture, you must do the following on the next screen:
                         </p>
                         <ol className="text-sm text-gray-300 list-decimal pl-5 mb-6 space-y-2">
-                            <li>Select the <strong>Chrome Tab</strong> option.</li>
+                            <li>Select the <strong>browser tab</strong> option.</li>
                             <li>Click the current Abyss tab to select it.</li>
                             <li className="text-red-400 font-bold">Toggle "Also share tab audio" ON at the bottom.</li>
                         </ol>
-                        <div className="flex gap-3 justify-end">
-                            <button onClick={() => setShowOnboarding(false)} className="text-sm text-gray-500 hover:text-white transition">Cancel</button>
+                        <div className="flex flex-wrap gap-3 justify-end">
+                            <button onClick={() => dialog.current.close()} className="text-sm text-gray-300 hover:text-white transition">Cancel</button>
                             <button onClick={startCapture} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded font-bold shadow-lg shadow-red-500/30 transition">I Understand, Start</button>
                         </div>
-                    </div>
-                </div>
-            )}
+            </dialog>
 
-            <div className="flex justify-between items-center mb-4">
+            <div className="flex flex-wrap gap-2 justify-between items-center mb-2">
                 <h2 className="font-semibold text-lg flex items-center gap-2 text-red-500">
                     <span className={`w-2 h-2 rounded-full ${isListening ? 'bg-green-500 animate-pulse' : 'bg-gray-500'}`}></span>
                     Live Context Extractor
@@ -231,13 +232,13 @@ const AbyssListener = ({ liveContextRef }) => {
             </div>
 
             <div className="text-xs text-gray-400 mb-2">Status: <span className="text-gray-200">{statusMessage}</span></div>
-            {error && <div className="text-xs text-red-500 font-bold mb-2">{error}</div>}
+            {error && <div role="alert" className="text-sm text-red-300 font-bold mb-2">{error}</div>}
 
-            <div className="flex-1 bg-gray-950 border border-gray-800 rounded-lg p-4 overflow-y-auto font-mono text-sm leading-relaxed text-green-400 shadow-inner">
+            <div className="min-h-20 flex-1 bg-gray-950 border border-gray-800 rounded-lg p-4 overflow-y-auto font-mono text-sm leading-relaxed text-green-400 shadow-inner">
                 {liveTranscript || interimTranscript ? (
                     <>
                         <span>{liveTranscript}</span>
-                        <span className="text-green-700 ml-1">{interimTranscript}</span>
+                        <span className="text-green-300 ml-1">{interimTranscript}</span>
                         {/* 🚨 BUG FIX: Auto-scroll anchor */}
                         <div ref={transcriptEndRef} />
                     </>

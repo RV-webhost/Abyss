@@ -7,12 +7,11 @@ if (!process.env.JWT_SECRET) {
     process.exit(1);
 }
 
-const generateToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '30d' });
+const { isValidEmail, passwordError } = require('../services/authValidation');
+const generateToken = ({ _id: id, tokenVersion = 0 }) => {
+    return jwt.sign({ id, tokenVersion }, process.env.JWT_SECRET, { algorithm: 'HS256', expiresIn: '30d' });
 };
 
-// Basic regex for email validation
-const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 const authController = {
     registerUser: async (req, res) => {
@@ -33,9 +32,8 @@ const authController = {
             if (!isValidEmail(email)) {
                 return res.status(400).json({ success: false, message: "Invalid email format." });
             }
-            if (password.length < 6) {
-                return res.status(400).json({ success: false, message: "Password must be at least 6 characters." });
-            }
+            const message = passwordError(password);
+            if (message) return res.status(400).json({ success: false, message });
 
             // 2. Check for existing user (Changed to 409 Conflict)
             const userExists = await User.findOne({ email });
@@ -51,7 +49,7 @@ const authController = {
                 _id: user._id,
                 name: user.name,
                 email: user.email,
-                token: generateToken(user._id)
+                token: generateToken(user)
             });
         } catch (error) {
             if (error.code === 11000) return res.status(409).json({ success: false, message: 'User already exists.' });
@@ -81,7 +79,7 @@ const authController = {
                     _id: user._id,
                     name: user.name,
                     email: user.email,
-                    token: generateToken(user._id)
+                    token: generateToken(user)
                 });
             } else {
                 res.status(401).json({ success: false, message: "Invalid credentials." });

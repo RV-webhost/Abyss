@@ -19,7 +19,7 @@ const api = {
       ...options.headers,
     };
 
-    if (token) headers["Authorization"] = `Bearer ${token}`;
+    if (token && !endpoint.startsWith("/auth/")) headers["Authorization"] = `Bearer ${token}`;
 
     const config = { ...options, headers };
 

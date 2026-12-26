@@ -17,7 +17,7 @@ const MicroQuiz = ({ quizData }) => {
 
   return (
     <div className="my-4 flex flex-col gap-6">
-      <div className="bg-red-600/10 border border-red-500/30 text-red-400 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-widest flex items-center gap-2 w-max shadow-inner">
+      <div className="bg-red-600/10 border border-red-500/30 text-red-400 px-4 py-2 rounded-lg font-bold text-xs uppercase tracking-widest flex items-center gap-2 w-fit max-w-full shadow-inner">
         <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse shadow-[0_0_8px_rgba(239,68,68,0.8)]"></span>
         Interactive Knowledge Check
       </div>
@@ -27,7 +27,7 @@ const MicroQuiz = ({ quizData }) => {
         const selectedOpt = selectedAnswers[qIndex];
         
         return (
-          <div key={qIndex} className="bg-gray-900 border border-gray-700 rounded-xl p-5 shadow-lg">
+          <div key={qIndex} className="bg-gray-900 border border-gray-700 rounded-xl p-3 sm:p-5 shadow-lg">
             <h4 className="text-gray-100 font-semibold mb-4 text-sm leading-relaxed">{q.question}</h4>
             <div className="flex flex-col gap-2">
               {q.options.map((opt, optIndex) => {
@@ -42,14 +42,14 @@ const MicroQuiz = ({ quizData }) => {
                   if (optIndex === q.correctIndex) {
                     btnClass += "bg-green-600/20 border-green-500 text-green-400 font-bold";
                   } else if (selectedOpt === optIndex) {
-                    btnClass += "bg-red-900/40 border-red-700 text-red-300 line-through opacity-70";
+                    btnClass += "bg-red-900/40 border-red-700 text-red-300 line-through ";
                   } else {
-                    btnClass += "bg-gray-800 border-gray-700 text-gray-500 opacity-50";
+                    btnClass += "bg-gray-800 border-gray-700 text-gray-300";
                   }
                 }
 
                 return (
-                  <button key={optIndex} onClick={() => handleSelect(qIndex, optIndex)} disabled={isAnswered} className={btnClass}>
+                  <button aria-pressed={selectedOpt === optIndex} key={optIndex} onClick={() => handleSelect(qIndex, optIndex)} disabled={isAnswered} className={btnClass}>
                     {opt}
                   </button>
                 );
@@ -66,7 +66,7 @@ const MicroQuiz = ({ quizData }) => {
                   Confirm Answer
                 </button>
               ) : (
-                <div className="text-xs bg-gray-950 p-3 rounded-lg border border-gray-800 text-gray-300 w-full transition-opacity duration-300">
+                <div role="status" className="text-sm bg-gray-950 p-3 rounded-lg border border-gray-800 text-gray-300 w-full transition-opacity duration-300">
                   <span className={selectedOpt === q.correctIndex ? "text-green-400 font-bold mr-2" : "text-red-400 font-bold mr-2"}>
                     {selectedOpt === q.correctIndex ? "Correct!" : "Incorrect."}
                   </span>
